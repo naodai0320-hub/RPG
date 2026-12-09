@@ -754,5 +754,6 @@ textarea { resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .suggest-panel.open { animation: none; } }
 
 
-/* Goals tab = bonsai game (embedded) */
-.bonsai-frame { display: block; width: 100%; height: calc(100vh - 150px); height: calc(100dvh - 150px); border: 0; background: transparent; }
+/* Goals tab = bonsai game (embedded): no scrolling, iframe is sized by JS to fit */
+#views.bonsai-mode { overflow: hidden; padding-bottom: 0; }
+.bonsai-frame { display: block; width: 100%; height: 480px; border: 0; background: transparent; }

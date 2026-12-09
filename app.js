@@ -119,14 +119,28 @@
     return Object.entries(views).find(([, el]) => el.classList.contains("active"))[0];
   }
 
+  // 盆栽画面をスクロールなしで収めるため、表示領域いっぱいの高さにそろえる
+  function fitBonsai() {
+    const bf = document.getElementById("bonsai-frame");
+    const v = document.getElementById("views");
+    if (!bf || !v || !v.classList.contains("bonsai-mode")) return;
+    const cs = getComputedStyle(v);
+    const h = v.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    bf.style.height = Math.max(300, h - 6) + "px";
+  }
+  window.addEventListener("resize", fitBonsai);
+  window.addEventListener("orientationchange", () => setTimeout(fitBonsai, 200));
+
   function showView(name) {
     Object.entries(views).forEach(([key, el]) => el.classList.toggle("active", key === name));
     document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.view === name));
     topbarTitle.textContent = titles[name];
     fab.style.display = (name === "home" || name === "income" || name === "expense" || name === "goals") ? "none" : "flex";
+    document.getElementById("views").classList.toggle("bonsai-mode", name === "goals");
     if (name === "goals") {
       const bf = document.getElementById("bonsai-frame");
       if (bf && !bf.getAttribute("src")) bf.setAttribute("src", bf.dataset.src);
+      fitBonsai();
     }
     renderView(name);
   }
