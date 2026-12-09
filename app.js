@@ -105,7 +105,7 @@
     goals: document.getElementById("view-goals"),
   };
   const topbarTitle = document.getElementById("topbar-title");
-  const titles = { home: "Growth Quest", habits: "Habits", income: "Income", expense: "Expense", goals: "Goals" };
+  const titles = { home: "Growth Quest", habits: "Habits", income: "Income", expense: "Expense", goals: "Bonsai" };
 
   function renderView(name) {
     if (name === "home") renderHome();
@@ -123,7 +123,11 @@
     Object.entries(views).forEach(([key, el]) => el.classList.toggle("active", key === name));
     document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.view === name));
     topbarTitle.textContent = titles[name];
-    fab.style.display = (name === "home" || name === "income" || name === "expense") ? "none" : "flex";
+    fab.style.display = (name === "home" || name === "income" || name === "expense" || name === "goals") ? "none" : "flex";
+    if (name === "goals") {
+      const bf = document.getElementById("bonsai-frame");
+      if (bf && !bf.getAttribute("src")) bf.setAttribute("src", bf.dataset.src);
+    }
     renderView(name);
   }
 

@@ -1,9 +1,10 @@
-const CACHE_NAME = "growthquest-v41";
+const CACHE_NAME = "growthquest-v42";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./bonsai.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

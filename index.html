@@ -197,8 +197,12 @@
 
     <!-- Goals -->
     <section id="view-goals" class="view">
-      <ul id="goal-list" class="item-list"></ul>
-      <p id="goal-empty" class="empty-note">No goals yet. Tap + to add your vision.</p>
+      <iframe id="bonsai-frame" class="bonsai-frame" title="Bonsai" data-src="bonsai.html"></iframe>
+      <!-- 旧ゴール一覧(データ・処理は残したまま非表示) -->
+      <div class="hidden-field" aria-hidden="true">
+        <ul id="goal-list" class="item-list"></ul>
+        <p id="goal-empty" class="empty-note">No goals yet. Tap + to add your vision.</p>
+      </div>
     </section>
 
   </main>

@@ -752,3 +752,7 @@ textarea { resize: vertical; }
 .suggest-item:active, .suggest-item.current { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .suggest-item.current { color: var(--accent-2); }
 @media (prefers-reduced-motion: reduce) { .suggest-panel.open { animation: none; } }
+
+
+/* Goals tab = bonsai game (embedded) */
+.bonsai-frame { display: block; width: 100%; height: calc(100vh - 150px); height: calc(100dvh - 150px); border: 0; background: transparent; }
