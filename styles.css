@@ -757,3 +757,45 @@ textarea { resize: vertical; }
 /* Goals tab = bonsai game (embedded): no scrolling, iframe is sized by JS to fit */
 #views.bonsai-mode { overflow: hidden; padding-bottom: 0; }
 .bonsai-frame { display: block; width: 100%; height: 480px; border: 0; background: transparent; }
+
+/* Growth: link to the bonsai game */
+.bonsai-link {
+  display: block; width: 100%; margin: 4px 0 14px; padding: 13px;
+  border-radius: var(--radius-pill); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 700;
+}
+
+/* Schedule */
+.schedule-time { flex: 1; min-width: 0; min-height: 46px; text-align: center; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; color-scheme: dark; }
+.schedule-sep { align-self: center; color: var(--text-secondary); }
+.alarm-status { margin: 14px 4px 8px; font-size: 12.5px; color: var(--accent-2); text-align: center; line-height: 1.5; }
+.alarm-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+.alarm-tool {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
+  border-radius: var(--radius-pill); padding: 9px 15px; font-size: 12px; font-weight: 700;
+}
+.alarm-tool.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.schedule-list { list-style: none; margin: 0; padding: 0; }
+.schedule-row { display: grid; grid-template-columns: 58px 14px 1fr 38px 34px; align-items: stretch; column-gap: 8px; cursor: pointer; }
+.schedule-when { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.schedule-start-time { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+.schedule-end-time { font-size: 11px; color: var(--text-secondary); }
+.schedule-rail { position: relative; }
+.schedule-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; background: var(--border); }
+.schedule-rail span { position: absolute; top: 50%; left: 2px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
+.schedule-name { margin: 5px 0; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 15px; overflow-wrap: anywhere; }
+.schedule-row.current .schedule-name { border-color: color-mix(in srgb, var(--accent) 75%, transparent); background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 30%, transparent); }
+.schedule-row.current .schedule-rail span { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.schedule-row.current .schedule-start-time { color: var(--accent); }
+.schedule-bell, .schedule-remove { align-self: center; height: 38px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-secondary); font-size: 14px; padding: 0; }
+.schedule-bell.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.schedule-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--radius-md); font-size: 12.5px; }
+.schedule-undo button { border: none; background: none; color: var(--accent); font-weight: 800; font-size: 13px; }
+.alarm-overlay {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 45%, var(--bg)), var(--bg) 72%);
+}
+.alarm-overlay-icon { font-size: 56px; }
+.alarm-overlay-time { font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: var(--text-glow); }
+.alarm-overlay-title { font-size: 22px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.alarm-overlay .save-btn-block { max-width: 320px; }

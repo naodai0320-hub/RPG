@@ -65,6 +65,44 @@
         <div id="emotion-log-list" class="emotion-log-list"></div>
         <p id="emotion-log-empty" class="empty-note">No entries yet</p>
       </div>
+
+      <button id="open-bonsai-btn" class="bonsai-link" type="button">🌱 Open Bonsai</button>
+    </section>
+
+    <!-- Schedule: daily timeline + alarms -->
+    <section id="view-schedule" class="view">
+      <div class="quick-add-card">
+        <div class="quick-add-row">
+          <input type="time" id="schedule-start" class="schedule-time" aria-label="Start time">
+          <span class="schedule-sep">–</span>
+          <input type="time" id="schedule-end" class="schedule-time" aria-label="End time (optional)">
+        </div>
+        <div class="quick-add-row">
+          <input type="text" id="schedule-title" class="quick-source" placeholder="Label (e.g. Wake up)">
+          <button id="schedule-add-btn" class="quick-add-btn">Add</button>
+        </div>
+      </div>
+
+      <p id="alarm-status" class="alarm-status">No alarms set</p>
+      <div class="alarm-tools">
+        <button id="alarm-test-btn" type="button" class="alarm-tool">🔔 Test sound</button>
+        <button id="wake-toggle-btn" type="button" class="alarm-tool">Keep screen on: Off</button>
+      </div>
+
+      <div id="schedule-undo" class="schedule-undo hidden-field">
+        <span id="schedule-undo-text"></span>
+        <button id="schedule-undo-btn" type="button">Undo</button>
+      </div>
+
+      <ul id="schedule-list" class="schedule-list"></ul>
+      <p id="schedule-empty" class="empty-note">No schedule yet. Set a time and a label above.</p>
+
+      <button id="schedule-ics-btn" class="save-btn-block hidden-field" type="button">Add alarms to iPhone Calendar</button>
+      <p class="hint-box">
+        Alarms ring only while this app is open on screen. To be notified while it is closed or the phone is locked,
+        add them to the iPhone Calendar (or use the Clock app). If you change times later, delete the old calendar events first.
+      </p>
+      <button id="schedule-clear-btn" class="danger-btn hidden-field" type="button">Clear all</button>
     </section>
 
     <!-- Habits -->
@@ -196,7 +234,7 @@
     </section>
 
     <!-- Goals -->
-    <section id="view-goals" class="view">
+    <section id="view-bonsai" class="view">
       <iframe id="bonsai-frame" class="bonsai-frame" title="Bonsai" data-src="bonsai.html"></iframe>
       <!-- 旧ゴール一覧(データ・処理は残したまま非表示) -->
       <div class="hidden-field" aria-hidden="true">
@@ -215,6 +253,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"></polyline><polyline points="15 6 21 6 21 12"></polyline></svg>
       </span><span>Growth</span>
     </button>
+    <button class="tab-btn" data-view="schedule">
+      <span class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>
+      </span><span>Schedule</span>
+    </button>
     <button class="tab-btn" data-view="habits">
       <span class="tab-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"></rect><polyline points="8 12.5 11 15.5 16 9"></polyline></svg>
@@ -229,11 +272,6 @@
       <span class="tab-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>
       </span><span>Expense</span>
-    </button>
-    <button class="tab-btn" data-view="goals">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"></path><path d="M5 5h13l-3 4 3 4H5"></path></svg>
-      </span><span>Goals</span>
     </button>
   </nav>
 
@@ -267,6 +305,36 @@
       <button id="goal-delete-btn" class="danger-btn hidden-field">Delete Goal</button>
     </div>
   </div>
+</div>
+
+<!-- Schedule edit sheet -->
+<div id="sheet-schedule" class="sheet-overlay">
+  <div class="sheet">
+    <div class="sheet-header">
+      <button class="sheet-cancel" data-close-sheet="sheet-schedule">Cancel</button>
+      <h3>Edit Schedule</h3>
+      <button class="sheet-save" id="schedule-save-btn">Save</button>
+    </div>
+    <div class="sheet-body">
+      <label class="field-label">Start</label>
+      <input type="time" id="schedule-edit-start">
+      <label class="field-label">End (optional)</label>
+      <input type="time" id="schedule-edit-end">
+      <label class="field-label">Label</label>
+      <input type="text" id="schedule-edit-title">
+      <label class="field-label"><input type="checkbox" id="schedule-edit-alarm"> Alarm at start time</label>
+      <button id="schedule-delete-btn" class="danger-btn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ringing alarm -->
+<div id="alarm-overlay" class="alarm-overlay hidden-field" role="alertdialog" aria-labelledby="alarm-overlay-title">
+  <div class="alarm-overlay-icon">⏰</div>
+  <div id="alarm-overlay-time" class="alarm-overlay-time"></div>
+  <div id="alarm-overlay-title" class="alarm-overlay-title"></div>
+  <button id="alarm-stop-btn" class="save-btn-block" type="button">Stop</button>
+  <button id="alarm-snooze-btn" class="alarm-tool" type="button">Snooze 5 min</button>
 </div>
 
 <!-- Habit add/edit sheet -->

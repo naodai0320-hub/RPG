@@ -12,7 +12,7 @@
 
   function loadState() {
     const empty = {
-      goals: [], habits: [], incomes: [], expenses: [],
+      goals: [], habits: [], incomes: [], expenses: [], schedule: [],
       todayTasks: [], emotionLogs: [], completedTasks: [],
       lastSeenReportMonth: null, lastRecurringExpenseMonth: null,
       googleClientId: null, googleSpreadsheetId: null, googleFeelingsSheetReady: false, lastSyncedMonth: null,
@@ -26,6 +26,7 @@
       const parsed = JSON.parse(raw);
       return {
         goals: parsed.goals || [],
+        schedule: parsed.schedule || [],
         habits: parsed.habits || [],
         incomes: parsed.incomes || [],
         expenses: parsed.expenses || [],
@@ -102,17 +103,18 @@
     habits: document.getElementById("view-habits"),
     income: document.getElementById("view-income"),
     expense: document.getElementById("view-expense"),
-    goals: document.getElementById("view-goals"),
+    schedule: document.getElementById("view-schedule"),
+    bonsai: document.getElementById("view-bonsai"),
   };
   const topbarTitle = document.getElementById("topbar-title");
-  const titles = { home: "Growth Quest", habits: "Habits", income: "Income", expense: "Expense", goals: "Bonsai" };
+  const titles = { home: "Growth Quest", habits: "Habits", income: "Income", expense: "Expense", schedule: "Schedule", bonsai: "Bonsai" };
 
   function renderView(name) {
     if (name === "home") renderHome();
     if (name === "habits") { habitEditKey = null; renderHabitsView(true); }
     if (name === "income") renderIncomeView();
     if (name === "expense") renderExpenseView();
-    if (name === "goals") renderGoals();
+    if (name === "schedule") renderSchedule();
   }
 
   function activeViewName() {
@@ -133,11 +135,11 @@
 
   function showView(name) {
     Object.entries(views).forEach(([key, el]) => el.classList.toggle("active", key === name));
-    document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.view === name));
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.view === (name === "bonsai" ? "home" : name)));
     topbarTitle.textContent = titles[name];
-    fab.style.display = (name === "home" || name === "income" || name === "expense" || name === "goals") ? "none" : "flex";
-    document.getElementById("views").classList.toggle("bonsai-mode", name === "goals");
-    if (name === "goals") {
+    fab.style.display = name === "habits" ? "flex" : "none";
+    document.getElementById("views").classList.toggle("bonsai-mode", name === "bonsai");
+    if (name === "bonsai") {
       const bf = document.getElementById("bonsai-frame");
       if (bf && !bf.getAttribute("src")) bf.setAttribute("src", bf.dataset.src);
       fitBonsai();
@@ -149,6 +151,8 @@
     btn.addEventListener("click", () => showView(btn.dataset.view));
   });
 
+  document.getElementById("open-bonsai-btn").addEventListener("click", () => showView("bonsai"));
+
   // ---------------------------------------------------------------------
   // FAB (add button) — behavior depends on active tab
   // ---------------------------------------------------------------------
@@ -156,7 +160,6 @@
   fab.addEventListener("click", () => {
     const active = activeViewName();
     if (active === "habits") openHabitSheet();
-    if (active === "goals") openGoalSheet();
   });
 
   // ---------------------------------------------------------------------
@@ -217,6 +220,7 @@
         if (typeof parsed !== "object" || parsed === null) throw new Error("invalid file");
         state = {
           goals: parsed.goals || [],
+          schedule: parsed.schedule || [],
           habits: parsed.habits || [],
           incomes: parsed.incomes || [],
           expenses: parsed.expenses || [],
@@ -2500,6 +2504,298 @@
       navigator.serviceWorker.register("service-worker.js").catch(() => {});
     });
   }
+
+  // ---------------------------------------------------------------------
+  // Schedule(1日の時間割)とアラーム
+  //  アラームは「アプリを画面に開いている間」だけ鳴る(Webアプリは閉じている/ロック中に音を出せない)。
+  //  閉じていても知らせてほしい場合は、iPhoneのカレンダーに書き出す。
+  // ---------------------------------------------------------------------
+  const ALARM_FIRED_KEY = "growthquest_alarm_fired"; // どのアラームを今日鳴らしたか(同期対象外なので別キー)
+  const WAKE_PREF_KEY = "growthquest_keep_awake";
+  let editingScheduleId = null;
+  let removedSchedule = null;
+  let undoTimer = null;
+  let audioCtx = null;
+  let ringTimer = null;
+  let ringStopTimer = null;
+  let ringingItems = [];
+  let snooze = null; // { at, items }
+  let wakeLock = null;
+
+  const toMinutes = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
+  const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const sortedSchedule = () => state.schedule.slice().sort((a, b) => a.start.localeCompare(b.start));
+  const byId = (id) => document.getElementById(id);
+
+  /** 今がこの予定の時間帯かどうか。終了がなければ次の予定の開始まで。日をまたぐ指定(23:00〜6:00)も扱う */
+  function isCurrentBlock(item, nextStart) {
+    const now = nowMinutes();
+    const start = toMinutes(item.start);
+    const end = item.end ? toMinutes(item.end) : (nextStart ? toMinutes(nextStart) : 24 * 60);
+    return end > start ? now >= start && now < end : now >= start || now < end;
+  }
+
+  function loadFired() {
+    try { return JSON.parse(localStorage.getItem(ALARM_FIRED_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function markFired(item) {
+    const fired = loadFired();
+    fired[item.id] = `${dateKey(new Date())} ${item.start}`;
+    localStorage.setItem(ALARM_FIRED_KEY, JSON.stringify(fired));
+  }
+  /** ちょうど今の時刻の予定を追加・編集した直後には鳴らさない */
+  function muteIfAlreadyDue(item) {
+    const diff = nowMinutes() - toMinutes(item.start);
+    if (diff >= 0 && diff <= 2) markFired(item);
+  }
+
+  function renderSchedule() {
+    const list = byId("schedule-list");
+    const items = sortedSchedule();
+    list.innerHTML = "";
+    byId("schedule-empty").classList.toggle("show", items.length === 0);
+    byId("schedule-ics-btn").classList.toggle("hidden-field", !items.some(i => i.alarm));
+    byId("schedule-clear-btn").classList.toggle("hidden-field", items.length === 0);
+    items.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = "schedule-row" + (isCurrentBlock(item, items[idx + 1] && items[idx + 1].start) ? " current" : "");
+      li.innerHTML = `
+        <div class="schedule-when"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${item.end ? "– " + escapeHtml(item.end) : ""}</span></div>
+        <div class="schedule-rail"><span></span></div>
+        <div class="schedule-name"></div>
+        <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
+        <button type="button" class="schedule-remove" aria-label="Delete">✕</button>`;
+      li.querySelector(".schedule-name").textContent = item.title;
+      li.querySelector(".schedule-bell").addEventListener("click", (e) => {
+        e.stopPropagation();
+        item.alarm = !item.alarm;
+        if (item.alarm) muteIfAlreadyDue(item);
+        saveState();
+        renderSchedule();
+      });
+      li.querySelector(".schedule-remove").addEventListener("click", (e) => { e.stopPropagation(); removeScheduleItem(item.id); });
+      li.addEventListener("click", () => openScheduleSheet(item));
+      list.appendChild(li);
+    });
+    updateAlarmStatus();
+  }
+
+  function removeScheduleItem(id) {
+    const item = state.schedule.find(i => i.id === id);
+    if (!item) return;
+    state.schedule = state.schedule.filter(i => i.id !== id);
+    saveState();
+    showUndo([item], `Deleted ${item.start} ${item.title}`);
+    renderSchedule();
+  }
+
+  function showUndo(items, text) {
+    removedSchedule = items;
+    byId("schedule-undo-text").textContent = text;
+    byId("schedule-undo").classList.remove("hidden-field");
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => byId("schedule-undo").classList.add("hidden-field"), 7000);
+  }
+
+  function addScheduleFromInput() {
+    const startEl = byId("schedule-start"), endEl = byId("schedule-end"), titleEl = byId("schedule-title");
+    const title = titleEl.value.trim();
+    if (!startEl.value) { startEl.focus(); return; }
+    if (!title) { titleEl.focus(); return; }
+    const item = { id: uid(), start: startEl.value, end: endEl.value || "", title, alarm: true };
+    state.schedule.push(item);
+    muteIfAlreadyDue(item);
+    saveState();
+    // 次の予定は前の終了時刻から始まることが多いので、開始時刻に入れておく
+    startEl.value = endEl.value || "";
+    endEl.value = "";
+    titleEl.value = "";
+    renderSchedule();
+  }
+
+  function openScheduleSheet(item) {
+    editingScheduleId = item.id;
+    byId("schedule-edit-start").value = item.start;
+    byId("schedule-edit-end").value = item.end || "";
+    byId("schedule-edit-title").value = item.title;
+    byId("schedule-edit-alarm").checked = !!item.alarm;
+    openSheet("sheet-schedule");
+  }
+
+  // --- アラーム音 ---
+  function unlockAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state !== "running") audioCtx.resume().then(updateAlarmStatus).catch(() => {});
+  }
+
+  function beep() {
+    if (!audioCtx || audioCtx.state !== "running") return;
+    [0, 0.22, 0.44].forEach(offset => {
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      const t = audioCtx.currentTime + offset;
+      osc.type = "square";
+      osc.frequency.value = 988;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+  }
+
+  function setAudioSession(type) {
+    // iOS: "playback" にすると本体のマナーモードでも音が出る(対応している場合)
+    try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* 未対応 */ }
+  }
+
+  function ringAlarm(items) {
+    ringingItems = items;
+    byId("alarm-overlay-time").textContent = items[0].start;
+    byId("alarm-overlay-title").textContent = items.map(i => i.title).join(" / ");
+    byId("alarm-overlay").classList.remove("hidden-field");
+    setAudioSession("playback");
+    unlockAudio();
+    clearInterval(ringTimer);
+    clearTimeout(ringStopTimer);
+    beep();
+    ringTimer = setInterval(beep, 1200);
+    ringStopTimer = setTimeout(() => clearInterval(ringTimer), 90000); // 鳴りっぱなし防止
+  }
+
+  function stopAlarm() {
+    clearInterval(ringTimer);
+    clearTimeout(ringStopTimer);
+    byId("alarm-overlay").classList.add("hidden-field");
+    setAudioSession("auto");
+  }
+
+  function checkScheduleAlarms() {
+    if (snooze && Date.now() >= snooze.at) { const items = snooze.items; snooze = null; ringAlarm(items); return; }
+    const today_ = dateKey(new Date());
+    const now = nowMinutes();
+    const fired = loadFired();
+    const due = state.schedule.filter(i => {
+      const diff = now - toMinutes(i.start);
+      return i.alarm && diff >= 0 && diff <= 2 && fired[i.id] !== `${today_} ${i.start}`;
+    });
+    if (due.length) { due.forEach(markFired); ringAlarm(due); }
+  }
+
+  function updateAlarmStatus() {
+    const el = byId("alarm-status");
+    if (!el) return;
+    const alarms = sortedSchedule().filter(i => i.alarm);
+    if (!alarms.length) { el.textContent = "No alarms set"; return; }
+    const now = nowMinutes();
+    const next = alarms.find(i => toMinutes(i.start) > now) || alarms[0];
+    const wait = (toMinutes(next.start) - now + 1440) % 1440 || 1440;
+    const soundReady = audioCtx && audioCtx.state === "running";
+    el.textContent = `Next alarm ${next.start} ${next.title} · in ${Math.floor(wait / 60)}h ${wait % 60}m` + (soundReady ? "" : " · tap Test sound to enable audio");
+  }
+
+  // --- 画面をつけたままにする(開いている間しか鳴らせないため) ---
+  async function applyWakeLock() {
+    const btn = byId("wake-toggle-btn");
+    const wanted = localStorage.getItem(WAKE_PREF_KEY) === "1";
+    if (!("wakeLock" in navigator)) { btn.textContent = "Keep screen on: not supported"; btn.disabled = true; return; }
+    btn.textContent = `Keep screen on: ${wanted ? "On" : "Off"}`;
+    btn.classList.toggle("on", wanted);
+    try {
+      if (wanted && !wakeLock && !document.hidden) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      } else if (!wanted && wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+      }
+    } catch (e) {
+      console.error("wake lock failed", e);
+    }
+  }
+
+  // --- iPhoneカレンダーへ書き出し(毎日くり返し+通知) ---
+  function buildIcs() {
+    const esc = (t) => String(t).replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+    const stamp = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+    const atTime = (t) => { const d = new Date(); d.setHours(0, toMinutes(t), 0, 0); return d; };
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Growth Quest//Schedule//EN", "CALSCALE:GREGORIAN"];
+    sortedSchedule().filter(i => i.alarm).forEach(i => {
+      const start = atTime(i.start);
+      const end = i.end ? atTime(i.end) : new Date(start.getTime() + 5 * 60000);
+      if (end <= start) end.setDate(end.getDate() + 1);
+      lines.push("BEGIN:VEVENT", `UID:gq-${i.id}@growthquest`, `DTSTAMP:${stamp(new Date())}`,
+        `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, "RRULE:FREQ=DAILY", `SUMMARY:${esc(i.title)}`,
+        "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", `DESCRIPTION:${esc(i.title)}`, "END:VALARM", "END:VEVENT");
+    });
+    lines.push("END:VCALENDAR");
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  byId("schedule-add-btn").addEventListener("click", addScheduleFromInput);
+  byId("schedule-title").addEventListener("keydown", (e) => { if (e.key === "Enter") addScheduleFromInput(); });
+  byId("schedule-undo-btn").addEventListener("click", () => {
+    if (!removedSchedule) return;
+    state.schedule.push(...removedSchedule);
+    removedSchedule.forEach(muteIfAlreadyDue);
+    removedSchedule = null;
+    saveState();
+    byId("schedule-undo").classList.add("hidden-field");
+    renderSchedule();
+  });
+  byId("schedule-clear-btn").addEventListener("click", () => {
+    if (!state.schedule.length || !confirm("予定をすべて消しますか?(直後なら Undo で戻せます)")) return;
+    const all = state.schedule;
+    state.schedule = [];
+    saveState();
+    showUndo(all, `Deleted all ${all.length} items`);
+    renderSchedule();
+  });
+  byId("schedule-save-btn").addEventListener("click", () => {
+    const item = state.schedule.find(i => i.id === editingScheduleId);
+    const start = byId("schedule-edit-start").value;
+    const title = byId("schedule-edit-title").value.trim();
+    if (!item || !start || !title) return;
+    item.start = start;
+    item.end = byId("schedule-edit-end").value || "";
+    item.title = title;
+    item.alarm = byId("schedule-edit-alarm").checked;
+    muteIfAlreadyDue(item);
+    saveState();
+    closeSheet("sheet-schedule");
+    renderSchedule();
+  });
+  byId("schedule-delete-btn").addEventListener("click", () => { closeSheet("sheet-schedule"); removeScheduleItem(editingScheduleId); });
+  byId("alarm-test-btn").addEventListener("click", () => {
+    setAudioSession("playback");
+    unlockAudio();
+    setTimeout(() => { beep(); updateAlarmStatus(); }, 120);
+  });
+  byId("wake-toggle-btn").addEventListener("click", () => {
+    localStorage.setItem(WAKE_PREF_KEY, localStorage.getItem(WAKE_PREF_KEY) === "1" ? "0" : "1");
+    applyWakeLock();
+  });
+  byId("schedule-ics-btn").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([buildIcs()], { type: "text/calendar" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "growth-quest-schedule.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  });
+  byId("alarm-stop-btn").addEventListener("click", stopAlarm);
+  byId("alarm-snooze-btn").addEventListener("click", () => { snooze = { at: Date.now() + 5 * 60000, items: ringingItems }; stopAlarm(); });
+
+  // 音を鳴らすには一度画面を触る必要があるので、最初のタップで準備しておく
+  document.addEventListener("click", unlockAudio, true);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyWakeLock(); checkScheduleAlarms(); } });
+  setInterval(checkScheduleAlarms, 1000);
+  setInterval(() => { if (activeViewName() === "schedule") renderSchedule(); }, 30000);
+  applyWakeLock();
 
   // ---------------------------------------------------------------------
   // Init
