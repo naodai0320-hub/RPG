@@ -791,6 +791,13 @@ textarea { resize: vertical; }
 .schedule-start-time { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
 .schedule-end-time { font-size: 9.5px; color: var(--text-secondary); white-space: nowrap; }
 .schedule-row.slot .schedule-start-time { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+/* 時刻の列: 予定の開始行(40px)と、続きの枠・空き枠(31px) */
+.sw-main { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; min-height: 40px; }
+.sw-extra { display: flex; align-items: center; justify-content: flex-end; min-height: 31px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.schedule-row.span .schedule-when { justify-content: flex-start; }
+.schedule-row.span .schedule-rail span { top: 20px; }
+.schedule-row.slot.span .schedule-rail span { top: 16px; }
+.schedule-row.span:not(.slot) .schedule-name { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 .schedule-rail { position: relative; }
 .schedule-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: var(--border); }
 .schedule-rail span { position: absolute; top: 50%; left: 1px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }

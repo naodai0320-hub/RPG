@@ -2558,18 +2558,22 @@
 
   const toTime = (min) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
 
-  /** 時刻 min(分)が、終了時刻のある予定の時間帯に入っているか(日をまたぐ指定も扱う) */
-  function coversMinute(item, min) {
+  /** 予定が、開始より後の枠 min(分)まで続いているか。終了時刻ちょうどの枠も含める
+   *  (8〜9時の予定は 9:00 の枠も埋まって見える)。日をまたぐ指定も扱う */
+  function spansSlot(item, min) {
     if (!effectiveEnd(item)) return false;
-    const start = toMinutes(item.start), end = toMinutes(item.end);
-    return end > start ? min >= start && min < end : min >= start || min < end;
+    const start = toMinutes(item.start);
+    const length = (toMinutes(item.end) - start + 24 * 60) % (24 * 60);
+    const offset = (min - start + 24 * 60) % (24 * 60);
+    return offset > 0 && offset <= length;
   }
 
-  function scheduleItemRow(item, current) {
+  /** extraSlots は、この予定がそのまま続く後ろの枠の開始時刻。1枚の縦長のカードにまとめる */
+  function scheduleItemRow(item, current, extraSlots = []) {
     const li = document.createElement("li");
-    li.className = "schedule-row" + (current ? " current" : "");
+    li.className = "schedule-row" + (current ? " current" : "") + (extraSlots.length ? " span" : "");
     li.innerHTML = `
-      <div class="schedule-when"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${effectiveEnd(item) ? "– " + escapeHtml(item.end) : ""}</span></div>
+      <div class="schedule-when"><div class="sw-main"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${effectiveEnd(item) ? "– " + escapeHtml(item.end) : ""}</span></div>${extraSlots.map(m => `<span class="sw-extra">${toTime(m)}</span>`).join("")}</div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>
       <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
@@ -2587,16 +2591,16 @@
     return li;
   }
 
-  /** 予定が始まらない時間の枠。前の予定が続いていれば、その名前を表示する */
-  function scheduleSlotRow(min, covering, isNowHour) {
+  /** 予定が始まらない時間の枠。前の予定が続いている枠はまとめて、その名前を表示する */
+  function scheduleSlotRow(slotMins, covering, isNow) {
     const li = document.createElement("li");
-    li.className = "schedule-row slot" + (covering ? " covered" : "") + (isNowHour ? " current" : "");
+    li.className = "schedule-row slot" + (covering ? " covered" : "") + (isNow ? " current" : "") + (slotMins.length > 1 ? " span" : "");
     li.innerHTML = `
-      <div class="schedule-when"><span class="schedule-start-time">${toTime(min)}</span></div>
+      <div class="schedule-when">${slotMins.map(m => `<span class="sw-extra">${toTime(m)}</span>`).join("")}</div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>`;
     li.querySelector(".schedule-name").textContent = covering ? `${covering.title}(〜${covering.end})` : "＋";
-    li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, min); });
+    li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, slotMins[0]); });
     return li;
   }
 
@@ -2619,19 +2623,43 @@
     byId("schedule-ics-btn").classList.toggle("hidden-field", !items.some(i => i.alarm));
     byId("schedule-clear-btn").classList.toggle("hidden-field", items.length === 0);
     const slots = scheduleSlots(items);
-    const now = nowMinutes();
-    slots.forEach((from, idx) => {
+    const starting = slots.map((from, idx) => {
       const to = idx + 1 < slots.length ? slots[idx + 1] : 24 * 60;
-      const starting = items.filter(i => toMinutes(i.start) >= from && toMinutes(i.start) < to);
-      if (starting.length) {
-        starting.forEach(item => {
-          const next = items[items.indexOf(item) + 1];
-          list.appendChild(scheduleItemRow(item, isCurrentBlock(item, next && next.start)));
-        });
-      } else {
-        list.appendChild(scheduleSlotRow(from, items.find(i => coversMinute(i, from)), now >= from && now < to));
-      }
+      return items.filter(i => toMinutes(i.start) >= from && toMinutes(i.start) < to);
     });
+    const now = nowMinutes();
+    const isNowSlot = (idx) => now >= slots[idx] && now < (idx + 1 < slots.length ? slots[idx + 1] : 24 * 60);
+    /** idx の次から、新しい予定が始まらず item が続いている枠を集める */
+    const following = (item, idx) => {
+      const result = [];
+      for (let k = idx + 1; k < slots.length && !starting[k].length && spansSlot(item, slots[k]); k++) result.push(slots[k]);
+      return result;
+    };
+
+    let idx = 0;
+    while (idx < slots.length) {
+      if (starting[idx].length) {
+        let extra = [];
+        starting[idx].forEach((item, n) => {
+          const next = items[items.indexOf(item) + 1];
+          if (n === starting[idx].length - 1) extra = following(item, idx);
+          list.appendChild(scheduleItemRow(item, isCurrentBlock(item, next && next.start), n === starting[idx].length - 1 ? extra : []));
+        });
+        idx += 1 + extra.length;
+        continue;
+      }
+      const covering = items.find(i => spansSlot(i, slots[idx]));
+      const group = [slots[idx]];
+      let isNow = isNowSlot(idx);
+      if (covering) {
+        while (idx + group.length < slots.length && !starting[idx + group.length].length && spansSlot(covering, slots[idx + group.length])) {
+          isNow = isNow || isNowSlot(idx + group.length);
+          group.push(slots[idx + group.length]);
+        }
+      }
+      list.appendChild(scheduleSlotRow(group, covering, isNow));
+      idx += group.length;
+    }
   }
 
   function removeScheduleItem(id) {
