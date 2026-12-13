@@ -765,36 +765,39 @@ textarea { resize: vertical; }
   background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 700;
 }
 
-/* Schedule: one large frame per hour, scrollable */
-.schedule-time { flex: 1; min-width: 0; min-height: 46px; text-align: center; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; color-scheme: dark; }
+/* Schedule: one compact frame per hour, scrollable */
+#view-schedule .quick-add-card { padding: 9px; margin-top: 4px; gap: 7px; }
+#view-schedule .quick-add-row input { padding: 7px 11px; }
+#view-schedule .quick-add-btn { font-size: 13px; }
+.schedule-time { flex: 1; min-width: 0; min-height: 36px; text-align: center; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; color-scheme: dark; }
 .schedule-sep { align-self: center; color: var(--text-secondary); }
-.alarm-status { margin: 14px 4px 8px; font-size: 13px; color: var(--accent-2); text-align: center; line-height: 1.5; }
-.alarm-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+.alarm-status { margin: 8px 4px 6px; font-size: 11px; color: var(--accent-2); text-align: center; line-height: 1.4; }
+.alarm-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
 .alarm-tool {
   border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
-  border-radius: var(--radius-pill); padding: 9px 15px; font-size: 12px; font-weight: 700;
+  border-radius: var(--radius-pill); padding: 6px 12px; font-size: 11px; font-weight: 700;
 }
 .alarm-tool.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.schedule-list { list-style: none; margin: 0 0 16px; padding: 0; }
-.schedule-row { display: grid; grid-template-columns: 62px 14px 1fr 42px 38px; align-items: stretch; column-gap: 8px; min-height: 76px; cursor: pointer; }
-.schedule-row.slot { min-height: 66px; }
+.schedule-list { list-style: none; margin: 0 0 14px; padding: 0; }
+.schedule-row { display: grid; grid-template-columns: 46px 12px 1fr 32px 30px; align-items: stretch; column-gap: 6px; min-height: 40px; cursor: pointer; }
+.schedule-row.slot { min-height: 31px; }
 .schedule-row.slot .schedule-name { grid-column: 3 / -1; }
-.schedule-when { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; font-variant-numeric: tabular-nums; }
-.schedule-start-time { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
-.schedule-end-time { font-size: 13px; color: var(--text-secondary); }
-.schedule-row.slot .schedule-start-time { font-size: 17px; font-weight: 600; color: var(--text-secondary); }
+.schedule-when { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.schedule-start-time { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.schedule-end-time { font-size: 9.5px; color: var(--text-secondary); white-space: nowrap; }
+.schedule-row.slot .schedule-start-time { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .schedule-rail { position: relative; }
-.schedule-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; background: var(--border); }
-.schedule-rail span { position: absolute; top: 50%; left: 1px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
-.schedule-row.slot .schedule-rail span { left: 3px; width: 8px; height: 8px; margin-top: -4px; border-color: var(--border); }
-.schedule-name { display: flex; align-items: center; margin: 5px 0; padding: 12px 14px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--radius-md); font-size: 18px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.schedule-row.slot .schedule-name { justify-content: center; background: transparent; border: 1px dashed var(--border); color: var(--text-secondary); font-size: 16px; font-weight: 500; }
-.schedule-row.slot.covered .schedule-name { justify-content: flex-start; border-style: solid; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); font-size: 15px; }
-.schedule-row.current .schedule-name { border-color: color-mix(in srgb, var(--accent) 80%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 30%, transparent); }
+.schedule-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: var(--border); }
+.schedule-rail span { position: absolute; top: 50%; left: 1px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
+.schedule-row.slot .schedule-rail span { left: 3px; width: 6px; height: 6px; margin-top: -3px; border-color: var(--border); }
+.schedule-name { display: flex; align-items: center; margin: 2px 0; padding: 4px 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 9px; font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.schedule-row.slot .schedule-name { justify-content: center; background: transparent; border: 1px dashed var(--border); color: var(--text-secondary); font-size: 12px; font-weight: 500; padding: 0 10px; }
+.schedule-row.slot.covered .schedule-name { justify-content: flex-start; border-style: solid; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); font-size: 11.5px; }
+.schedule-row.current .schedule-name { border-color: color-mix(in srgb, var(--accent) 80%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
 .schedule-row:not(.slot).current .schedule-name { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.schedule-row.current .schedule-rail span { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.schedule-row.current .schedule-rail span { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
 .schedule-row.current .schedule-start-time { color: var(--accent); }
-.schedule-bell, .schedule-remove { align-self: center; height: 44px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-secondary); font-size: 17px; padding: 0; }
+.schedule-bell, .schedule-remove { align-self: center; height: 32px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-secondary); font-size: 13px; padding: 0; }
 .schedule-bell.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .schedule-undo { position: fixed; left: 16px; right: 16px; bottom: calc(92px + var(--safe-bottom)); z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 18%, var(--bg)); font-size: 13px; }
 .schedule-undo button { border: none; background: none; color: var(--accent-2); font-weight: 800; font-size: 14px; }
