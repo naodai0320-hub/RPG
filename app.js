@@ -2661,7 +2661,7 @@
     muteIfAlreadyDue(item);
     saveState();
     // 次の予定は前の終了時刻から始まることが多いので、開始時刻に入れておく
-    startEl.value = item.end;
+    startEl.value = item.end || toTime(Math.min((Math.floor(toMinutes(item.start) / 60) + 1) * 60, 23 * 60));
     endEl.value = "";
     titleEl.value = "";
     renderSchedule();
@@ -2781,6 +2781,19 @@
     return lines.join("\r\n") + "\r\n";
   }
 
+  // iPhoneの時刻ダイヤルは空欄だと「今の時刻」から始まり、時だけ回すと今の分が残る(7:59など)。
+  // あらかじめ :00 の時刻を入れておき、ダイヤルがそこから始まるようにする
+  byId("schedule-start").value = "07:00";
+  const prefillTime = (inputId, fallback) => {
+    const input = byId(inputId);
+    const fill = () => { if (!input.value) input.value = fallback(); };
+    input.addEventListener("pointerdown", fill);
+    input.addEventListener("focus", fill);
+  };
+  const hourAfter = (startId) => toTime(Math.min(toMinutes(byId(startId).value || "07:00") + 60, 23 * 60));
+  prefillTime("schedule-start", () => "07:00");
+  prefillTime("schedule-end", () => hourAfter("schedule-start"));
+  prefillTime("schedule-edit-end", () => hourAfter("schedule-edit-start"));
   byId("schedule-add-btn").addEventListener("click", addScheduleFromInput);
   byId("schedule-title").addEventListener("keydown", (e) => { if (e.key === "Enter") addScheduleFromInput(); });
   byId("schedule-undo-btn").addEventListener("click", () => {
