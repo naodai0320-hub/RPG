@@ -2527,11 +2527,18 @@
   const sortedSchedule = () => state.schedule.slice().sort((a, b) => a.start.localeCompare(b.start));
   const byId = (id) => document.getElementById(id);
 
+  /** 予定の実際の終了時刻。開始と同じ、または日またぎにしては長すぎる(16時間超=入力ミス)場合は「終了なし」扱い */
+  function effectiveEnd(item) {
+    if (!item.end) return "";
+    const length = (toMinutes(item.end) - toMinutes(item.start) + 24 * 60) % (24 * 60);
+    return length > 0 && length <= 16 * 60 ? item.end : "";
+  }
+
   /** 今がこの予定の時間帯かどうか。終了がなければ次の予定の開始まで。日をまたぐ指定(23:00〜6:00)も扱う */
   function isCurrentBlock(item, nextStart) {
     const now = nowMinutes();
     const start = toMinutes(item.start);
-    const end = item.end ? toMinutes(item.end) : (nextStart ? toMinutes(nextStart) : 24 * 60);
+    const end = effectiveEnd(item) ? toMinutes(item.end) : (nextStart ? toMinutes(nextStart) : 24 * 60);
     return end > start ? now >= start && now < end : now >= start || now < end;
   }
 
@@ -2553,7 +2560,7 @@
 
   /** 時刻 min(分)が、終了時刻のある予定の時間帯に入っているか(日をまたぐ指定も扱う) */
   function coversMinute(item, min) {
-    if (!item.end) return false;
+    if (!effectiveEnd(item)) return false;
     const start = toMinutes(item.start), end = toMinutes(item.end);
     return end > start ? min >= start && min < end : min >= start || min < end;
   }
@@ -2562,7 +2569,7 @@
     const li = document.createElement("li");
     li.className = "schedule-row" + (current ? " current" : "");
     li.innerHTML = `
-      <div class="schedule-when"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${item.end ? "– " + escapeHtml(item.end) : ""}</span></div>
+      <div class="schedule-when"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${effectiveEnd(item) ? "– " + escapeHtml(item.end) : ""}</span></div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>
       <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
@@ -2649,12 +2656,12 @@
     const title = titleEl.value.trim();
     if (!startEl.value) { startEl.focus(); return; }
     if (!title) { titleEl.focus(); return; }
-    const item = { id: uid(), start: startEl.value, end: endEl.value || "", title, alarm: true };
+    const item = { id: uid(), start: startEl.value, end: endEl.value !== startEl.value ? endEl.value : "", title, alarm: true };
     state.schedule.push(item);
     muteIfAlreadyDue(item);
     saveState();
     // 次の予定は前の終了時刻から始まることが多いので、開始時刻に入れておく
-    startEl.value = endEl.value || "";
+    startEl.value = item.end;
     endEl.value = "";
     titleEl.value = "";
     renderSchedule();
@@ -2764,7 +2771,7 @@
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Growth Quest//Schedule//EN", "CALSCALE:GREGORIAN"];
     sortedSchedule().filter(i => i.alarm).forEach(i => {
       const start = atTime(i.start);
-      const end = i.end ? atTime(i.end) : new Date(start.getTime() + 5 * 60000);
+      const end = effectiveEnd(i) ? atTime(i.end) : new Date(start.getTime() + 5 * 60000);
       if (end <= start) end.setDate(end.getDate() + 1);
       lines.push("BEGIN:VEVENT", `UID:gq-${i.id}@growthquest`, `DTSTAMP:${stamp(new Date())}`,
         `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, "RRULE:FREQ=DAILY", `SUMMARY:${esc(i.title)}`,
@@ -2801,7 +2808,8 @@
     let item = state.schedule.find(i => i.id === editingScheduleId);
     if (!item) { item = { id: uid() }; state.schedule.push(item); }
     item.start = start;
-    item.end = byId("schedule-edit-end").value || "";
+    const endValue = byId("schedule-edit-end").value;
+    item.end = endValue !== start ? endValue : "";
     item.title = title;
     item.alarm = byId("schedule-edit-alarm").checked;
     muteIfAlreadyDue(item);
