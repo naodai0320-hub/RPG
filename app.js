@@ -2581,39 +2581,50 @@
   }
 
   /** 予定が始まらない時間の枠。前の予定が続いていれば、その名前を表示する */
-  function scheduleSlotRow(hour, covering, isNowHour) {
+  function scheduleSlotRow(min, covering, isNowHour) {
     const li = document.createElement("li");
     li.className = "schedule-row slot" + (covering ? " covered" : "") + (isNowHour ? " current" : "");
     li.innerHTML = `
-      <div class="schedule-when"><span class="schedule-start-time">${toTime(hour * 60)}</span></div>
+      <div class="schedule-when"><span class="schedule-start-time">${toTime(min)}</span></div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>`;
     li.querySelector(".schedule-name").textContent = covering ? `${covering.title}(〜${covering.end})` : "＋";
-    li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, hour * 60); });
+    li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, min); });
     return li;
   }
 
-  /** 1時間ごとの枠を並べた1日の一覧(基本は4時から。それより早い予定があればそこから) */
+  const DAY_START_MIN = 5 * 60 + 30; // 一覧は5時半から
+
+  /** 枠の開始時刻(分)の一覧。5:30 → 6:00 → 7:00 … 23:00。それより早い予定があれば、その時刻の正時から */
+  function scheduleSlots(items) {
+    const earliest = items.length ? toMinutes(items[0].start) : DAY_START_MIN;
+    const slots = earliest < DAY_START_MIN ? [] : [DAY_START_MIN];
+    const firstHour = earliest < DAY_START_MIN ? Math.floor(earliest / 60) : 6;
+    for (let h = firstHour; h < 24; h++) slots.push(h * 60);
+    return slots;
+  }
+
+  /** 枠を並べた1日の一覧 */
   function renderSchedule() {
     const list = byId("schedule-list");
     const items = sortedSchedule();
     list.innerHTML = "";
     byId("schedule-ics-btn").classList.toggle("hidden-field", !items.some(i => i.alarm));
     byId("schedule-clear-btn").classList.toggle("hidden-field", items.length === 0);
-    const startHour = Math.min(4, ...items.map(i => Math.floor(toMinutes(i.start) / 60)));
-    const nowHour = new Date().getHours();
-    for (let h = startHour; h < 24; h++) {
-      const starting = items.filter(i => Math.floor(toMinutes(i.start) / 60) === h);
+    const slots = scheduleSlots(items);
+    const now = nowMinutes();
+    slots.forEach((from, idx) => {
+      const to = idx + 1 < slots.length ? slots[idx + 1] : 24 * 60;
+      const starting = items.filter(i => toMinutes(i.start) >= from && toMinutes(i.start) < to);
       if (starting.length) {
         starting.forEach(item => {
           const next = items[items.indexOf(item) + 1];
           list.appendChild(scheduleItemRow(item, isCurrentBlock(item, next && next.start)));
         });
       } else {
-        list.appendChild(scheduleSlotRow(h, items.find(i => coversMinute(i, h * 60)), h === nowHour));
+        list.appendChild(scheduleSlotRow(from, items.find(i => coversMinute(i, from)), now >= from && now < to));
       }
-    }
-    updateAlarmStatus();
+    });
   }
 
   function removeScheduleItem(id) {
@@ -2668,7 +2679,7 @@
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!audioCtx) audioCtx = new Ctx();
-    if (audioCtx.state !== "running") audioCtx.resume().then(updateAlarmStatus).catch(() => {});
+    if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
   }
 
   function beep() {
@@ -2723,18 +2734,6 @@
       return i.alarm && diff >= 0 && diff <= 2 && fired[i.id] !== `${today_} ${i.start}`;
     });
     if (due.length) { due.forEach(markFired); ringAlarm(due); }
-  }
-
-  function updateAlarmStatus() {
-    const el = byId("alarm-status");
-    if (!el) return;
-    const alarms = sortedSchedule().filter(i => i.alarm);
-    if (!alarms.length) { el.textContent = "No alarms set"; return; }
-    const now = nowMinutes();
-    const next = alarms.find(i => toMinutes(i.start) > now) || alarms[0];
-    const wait = (toMinutes(next.start) - now + 1440) % 1440 || 1440;
-    const soundReady = audioCtx && audioCtx.state === "running";
-    el.textContent = `Next alarm ${next.start} ${next.title} · in ${Math.floor(wait / 60)}h ${wait % 60}m` + (soundReady ? "" : " · tap Test sound to enable audio");
   }
 
   // --- 画面をつけたままにする(開いている間しか鳴らせないため) ---
@@ -2814,7 +2813,7 @@
   byId("alarm-test-btn").addEventListener("click", () => {
     setAudioSession("playback");
     unlockAudio();
-    setTimeout(() => { beep(); updateAlarmStatus(); }, 120);
+    setTimeout(beep, 120);
   });
   byId("wake-toggle-btn").addEventListener("click", () => {
     localStorage.setItem(WAKE_PREF_KEY, localStorage.getItem(WAKE_PREF_KEY) === "1" ? "0" : "1");

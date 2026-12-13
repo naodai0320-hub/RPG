@@ -83,12 +83,6 @@
         </div>
       </div>
 
-      <p id="alarm-status" class="alarm-status">No alarms set</p>
-      <div class="alarm-tools">
-        <button id="alarm-test-btn" type="button" class="alarm-tool">🔔 Test sound</button>
-        <button id="wake-toggle-btn" type="button" class="alarm-tool">Keep screen on: Off</button>
-      </div>
-
       <div id="schedule-undo" class="schedule-undo hidden-field">
         <span id="schedule-undo-text"></span>
         <button id="schedule-undo-btn" type="button">Undo</button>
@@ -100,6 +94,7 @@
       <p class="hint-box">
         Alarms ring only while this app is open on screen. To be notified while it is closed or the phone is locked,
         add them to the iPhone Calendar (or use the Clock app). If you change times later, delete the old calendar events first.
+        "Test sound" and "Keep screen on" are in ⚙️ Settings.
       </p>
       <button id="schedule-clear-btn" class="danger-btn hidden-field" type="button">Clear all</button>
     </section>
@@ -428,6 +423,12 @@
     </div>
     <div class="sheet-body">
       <button id="view-report-btn" class="save-btn-block">View This Month's Report</button>
+
+      <label class="field-label">Schedule alarm</label>
+      <div class="alarm-tools">
+        <button id="alarm-test-btn" type="button" class="alarm-tool">🔔 Test sound</button>
+        <button id="wake-toggle-btn" type="button" class="alarm-tool">Keep screen on: Off</button>
+      </div>
 
       <label class="field-label">Backup &amp; Transfer</label>
       <p class="hint-box">

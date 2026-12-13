@@ -771,14 +771,13 @@ textarea { resize: vertical; }
 #view-schedule .quick-add-btn { font-size: 13px; }
 .schedule-time { flex: 1; min-width: 0; min-height: 36px; text-align: center; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; color-scheme: dark; }
 .schedule-sep { align-self: center; color: var(--text-secondary); }
-.alarm-status { margin: 8px 4px 6px; font-size: 11px; color: var(--accent-2); text-align: center; line-height: 1.4; }
 .alarm-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
 .alarm-tool {
   border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
   border-radius: var(--radius-pill); padding: 6px 12px; font-size: 11px; font-weight: 700;
 }
 .alarm-tool.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.schedule-list { list-style: none; margin: 0 0 14px; padding: 0; }
+.schedule-list { list-style: none; margin: 10px 0 14px; padding: 0; }
 .schedule-row { display: grid; grid-template-columns: 46px 12px 1fr 32px 30px; align-items: stretch; column-gap: 6px; min-height: 40px; cursor: pointer; }
 .schedule-row.slot { min-height: 31px; }
 .schedule-row.slot .schedule-name { grid-column: 3 / -1; }
