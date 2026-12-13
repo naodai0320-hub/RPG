@@ -2569,16 +2569,33 @@
   }
 
   /** extraSlots は、この予定がそのまま続く後ろの枠の開始時刻。1枚の縦長のカードにまとめる */
-  function scheduleItemRow(item, current, extraSlots = []) {
+  const HOUR_PX = 42;   // 1枠の高さ。どの時刻も同じ間隔にそろえる
+  const FRAME_TOP = 8;  // 枠の上端(時刻の点と同じ高さ)
+
+  const hourLabels = (slotMins, firstLabel) => slotMins.map((m, n) =>
+    `<span class="sw-hour${n === 0 && firstLabel ? " start" : ""}">${n === 0 && firstLabel ? escapeHtml(firstLabel) : toTime(m)}</span>`).join("");
+
+  /** 予定のカード1枚。extraSlots は、そのまま続く後ろの枠の開始時刻 */
+  function scheduleItemRow(item, current, slotMin, extraSlots = []) {
     const li = document.createElement("li");
+    const spanCount = 1 + extraSlots.length;
     li.className = "schedule-row" + (current ? " current" : "") + (extraSlots.length ? " span" : "");
+    li.style.height = `${spanCount * HOUR_PX}px`;
     li.innerHTML = `
-      <div class="schedule-when"><div class="sw-main"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${effectiveEnd(item) ? "– " + escapeHtml(item.end) : ""}</span></div>${extraSlots.map(m => `<span class="sw-extra">${toTime(m)}</span>`).join("")}</div>
+      <div class="schedule-when">${hourLabels([slotMin, ...extraSlots], item.start)}</div>
       <div class="schedule-rail"><span></span></div>
-      <div class="schedule-name"></div>
+      <div class="schedule-name"><span class="sn-title"></span>${effectiveEnd(item) ? `<span class="sn-end">– ${escapeHtml(item.end)}</span>` : ""}</div>
       <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
       <button type="button" class="schedule-remove" aria-label="Delete">✕</button>`;
-    li.querySelector(".schedule-name").textContent = item.title;
+    const name = li.querySelector(".schedule-name");
+    name.querySelector(".sn-title").textContent = item.title;
+    if (extraSlots.length) {
+      // 下の点が終了時刻の高さに来るように、カードの高さを合わせる(次の予定が先に始まる場合は枠いっぱい)
+      const fraction = (toMinutes(item.end) - extraSlots[extraSlots.length - 1]) / 60;
+      const full = spanCount * HOUR_PX - FRAME_TOP;
+      const toEnd = (extraSlots.length + Math.max(0, fraction)) * HOUR_PX + 13;
+      name.style.height = `${fraction >= 0 && fraction < 1 ? Math.min(full, toEnd) : full}px`;
+    }
     li.querySelector(".schedule-bell").addEventListener("click", (e) => {
       e.stopPropagation();
       item.alarm = !item.alarm;
@@ -2591,15 +2608,33 @@
     return li;
   }
 
+  /** 同じ1時間に複数の予定があるときは、間隔を崩さないように横に並べる(タップで編集・削除) */
+  function scheduleMultiRow(items, current, slotMin) {
+    const li = document.createElement("li");
+    li.className = "schedule-row multi" + (current ? " current" : "");
+    li.style.height = `${HOUR_PX}px`;
+    li.innerHTML = `<div class="schedule-when">${hourLabels([slotMin], items[0].start)}</div><div class="schedule-rail"><span></span></div><div class="schedule-group"></div>`;
+    items.forEach(item => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "schedule-name";
+      card.textContent = `${item.start.slice(-3) === ":00" ? "" : item.start + " "}${item.title}`;
+      card.addEventListener("click", () => openScheduleSheet(item));
+      li.querySelector(".schedule-group").appendChild(card);
+    });
+    return li;
+  }
+
   /** 予定が始まらない時間の枠。前の予定が続いている枠はまとめて、その名前を表示する */
   function scheduleSlotRow(slotMins, covering, isNow) {
     const li = document.createElement("li");
     li.className = "schedule-row slot" + (covering ? " covered" : "") + (isNow ? " current" : "") + (slotMins.length > 1 ? " span" : "");
+    li.style.height = `${slotMins.length * HOUR_PX}px`;
     li.innerHTML = `
-      <div class="schedule-when">${slotMins.map(m => `<span class="sw-extra">${toTime(m)}</span>`).join("")}</div>
+      <div class="schedule-when">${hourLabels(slotMins)}</div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>`;
-    li.querySelector(".schedule-name").textContent = covering ? `${covering.title}(〜${covering.end})` : "＋";
+    li.querySelector(".schedule-name").textContent = covering ? `${covering.title}  – ${covering.end}` : "＋";
     li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, slotMins[0]); });
     return li;
   }
@@ -2639,12 +2674,15 @@
     let idx = 0;
     while (idx < slots.length) {
       if (starting[idx].length) {
-        let extra = [];
-        starting[idx].forEach((item, n) => {
-          const next = items[items.indexOf(item) + 1];
-          if (n === starting[idx].length - 1) extra = following(item, idx);
-          list.appendChild(scheduleItemRow(item, isCurrentBlock(item, next && next.start), n === starting[idx].length - 1 ? extra : []));
-        });
+        const here = starting[idx];
+        const isCurrent = (item) => { const next = items[items.indexOf(item) + 1]; return isCurrentBlock(item, next && next.start); };
+        if (here.length > 1) {
+          list.appendChild(scheduleMultiRow(here, here.some(isCurrent), slots[idx]));
+          idx += 1;
+          continue;
+        }
+        const extra = following(here[0], idx);
+        list.appendChild(scheduleItemRow(here[0], isCurrent(here[0]), slots[idx], extra));
         idx += 1 + extra.length;
         continue;
       }
