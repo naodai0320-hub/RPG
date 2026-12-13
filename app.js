@@ -2558,86 +2558,8 @@
 
   const toTime = (min) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
 
-  /** 予定が、開始より後の枠 min(分)まで続いているか。終了時刻ちょうどの枠も含める
-   *  (8〜9時の予定は 9:00 の枠も埋まって見える)。日をまたぐ指定も扱う */
-  function spansSlot(item, min) {
-    if (!effectiveEnd(item)) return false;
-    const start = toMinutes(item.start);
-    const length = (toMinutes(item.end) - start + 24 * 60) % (24 * 60);
-    const offset = (min - start + 24 * 60) % (24 * 60);
-    return offset > 0 && offset <= length;
-  }
-
-  /** extraSlots は、この予定がそのまま続く後ろの枠の開始時刻。1枚の縦長のカードにまとめる */
-  const HOUR_PX = 42;   // 1枠の高さ。どの時刻も同じ間隔にそろえる
-  const FRAME_TOP = 8;  // 枠の上端(時刻の点と同じ高さ)
-
-  const hourLabels = (slotMins, firstLabel) => slotMins.map((m, n) =>
-    `<span class="sw-hour${n === 0 && firstLabel ? " start" : ""}">${n === 0 && firstLabel ? escapeHtml(firstLabel) : toTime(m)}</span>`).join("");
-
-  /** 予定のカード1枚。extraSlots は、そのまま続く後ろの枠の開始時刻 */
-  function scheduleItemRow(item, current, slotMin, extraSlots = []) {
-    const li = document.createElement("li");
-    const spanCount = 1 + extraSlots.length;
-    li.className = "schedule-row" + (current ? " current" : "") + (extraSlots.length ? " span" : "");
-    li.style.height = `${spanCount * HOUR_PX}px`;
-    li.innerHTML = `
-      <div class="schedule-when">${hourLabels([slotMin, ...extraSlots], item.start)}</div>
-      <div class="schedule-rail"><span></span></div>
-      <div class="schedule-name"><span class="sn-title"></span>${effectiveEnd(item) ? `<span class="sn-end">– ${escapeHtml(item.end)}</span>` : ""}</div>
-      <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
-      <button type="button" class="schedule-remove" aria-label="Delete">✕</button>`;
-    const name = li.querySelector(".schedule-name");
-    name.querySelector(".sn-title").textContent = item.title;
-    if (extraSlots.length) {
-      // 下の点が終了時刻の高さに来るように、カードの高さを合わせる(次の予定が先に始まる場合は枠いっぱい)
-      const fraction = (toMinutes(item.end) - extraSlots[extraSlots.length - 1]) / 60;
-      const full = spanCount * HOUR_PX - FRAME_TOP;
-      const toEnd = (extraSlots.length + Math.max(0, fraction)) * HOUR_PX + 13;
-      name.style.height = `${fraction >= 0 && fraction < 1 ? Math.min(full, toEnd) : full}px`;
-    }
-    li.querySelector(".schedule-bell").addEventListener("click", (e) => {
-      e.stopPropagation();
-      item.alarm = !item.alarm;
-      if (item.alarm) muteIfAlreadyDue(item);
-      saveState();
-      renderSchedule();
-    });
-    li.querySelector(".schedule-remove").addEventListener("click", (e) => { e.stopPropagation(); removeScheduleItem(item.id); });
-    li.addEventListener("click", () => openScheduleSheet(item));
-    return li;
-  }
-
-  /** 同じ1時間に複数の予定があるときは、間隔を崩さないように横に並べる(タップで編集・削除) */
-  function scheduleMultiRow(items, current, slotMin) {
-    const li = document.createElement("li");
-    li.className = "schedule-row multi" + (current ? " current" : "");
-    li.style.height = `${HOUR_PX}px`;
-    li.innerHTML = `<div class="schedule-when">${hourLabels([slotMin], items[0].start)}</div><div class="schedule-rail"><span></span></div><div class="schedule-group"></div>`;
-    items.forEach(item => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "schedule-name";
-      card.textContent = `${item.start.slice(-3) === ":00" ? "" : item.start + " "}${item.title}`;
-      card.addEventListener("click", () => openScheduleSheet(item));
-      li.querySelector(".schedule-group").appendChild(card);
-    });
-    return li;
-  }
-
-  /** 予定が始まらない時間の枠。前の予定が続いている枠はまとめて、その名前を表示する */
-  function scheduleSlotRow(slotMins, covering, isNow) {
-    const li = document.createElement("li");
-    li.className = "schedule-row slot" + (covering ? " covered" : "") + (isNow ? " current" : "") + (slotMins.length > 1 ? " span" : "");
-    li.style.height = `${slotMins.length * HOUR_PX}px`;
-    li.innerHTML = `
-      <div class="schedule-when">${hourLabels(slotMins)}</div>
-      <div class="schedule-rail"><span></span></div>
-      <div class="schedule-name"></div>`;
-    li.querySelector(".schedule-name").textContent = covering ? `${covering.title}  – ${covering.end}` : "＋";
-    li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, slotMins[0]); });
-    return li;
-  }
+  const HOUR_PX = 42;  // 1時間分の高さ。どの時刻も同じ間隔にそろえる
+  const DOT_Y = 8;     // 時刻の行の中で、点と区切りが来る高さ
 
   const DAY_START_MIN = 5 * 60 + 30; // 一覧は5時半から
 
@@ -2650,7 +2572,93 @@
     return slots;
   }
 
-  /** 枠を並べた1日の一覧 */
+  /** 時刻(分)から、一覧の上端からの高さ(px)を出す */
+  function timeToY(slots, min) {
+    if (min <= slots[0]) return 0;
+    let idx = slots.length - 1;
+    while (slots[idx] > min) idx--;
+    const next = idx + 1 < slots.length ? slots[idx + 1] : 24 * 60;
+    return (idx + Math.min(1, (min - slots[idx]) / (next - slots[idx]))) * HOUR_PX;
+  }
+
+  const STEP = 30; // 枠の最小単位(分)。15分などの入力も、表示は30分の区切りにそろえる
+  const floorStep = (min) => Math.floor(min / STEP) * STEP;
+  const ceilStep = (min) => Math.ceil(min / STEP) * STEP;
+
+  /** 予定ごとの、一覧に描く開始と終了(分)。開始は切り下げ、終了は切り上げる */
+  function scheduleBlocks(items) {
+    return items.map((item, n) => {
+      const start = toMinutes(item.start);
+      const s = floorStep(start);
+      const hasEnd = !!effectiveEnd(item);
+      const rawEnd = hasEnd ? toMinutes(item.end) : start + 60;
+      const overnight = hasEnd && rawEnd < start;
+      const next = items[n + 1];
+      const nextStart = next ? toMinutes(next.start) : 24 * 60;
+      let e = overnight ? 24 * 60 : ceilStep(hasEnd ? rawEnd : s + 60);
+      // 時間が重ならない次の予定とは、切り上げた分で枠がかぶらないようにする
+      const nextAt = floorStep(nextStart);
+      if ((!hasEnd || rawEnd <= nextStart) && nextAt > s) e = Math.min(e, nextAt);
+      e = Math.max(e, s + STEP);
+      return { item, s, e: Math.min(e, 24 * 60), hasEnd, rawEnd, overnight, next };
+    });
+  }
+
+  function addToDay(day, className, style, html = "") {
+    const el = document.createElement("div");
+    el.className = className;
+    Object.assign(el.style, style);
+    el.innerHTML = html;
+    day.appendChild(el);
+    return el;
+  }
+
+  /** 予定のカードと、🔔・✕。横に並べるときはボタンを出さない(タップで編集・削除) */
+  function addScheduleCard(day, slots, block, lane, lanes) {
+    const { item, s, e, hasEnd, rawEnd, overnight, next } = block;
+    const top = timeToY(slots, s) + DOT_Y;
+    const height = Math.max(16, timeToY(slots, e) - timeToY(slots, s) - 3);
+    const current = isCurrentBlock(item, next && next.start);
+    const long = e - s > 60;
+    // 終了時刻の文字は、ちょうどの時刻(と日をまたぐ予定)だけ。30分は区切りの位置で表す
+    const showEnd = hasEnd && lanes === 1 && (rawEnd % 60 === 0 || overnight);
+    const card = addToDay(day,
+      "day-card" + (long ? " long" : "") + (height < 26 ? " short" : "") + (current ? " current" : ""),
+      { top: `${top}px`, height: `${height}px` },
+      `<span class="sn-title"></span>${showEnd ? `<span class="sn-end">– ${escapeHtml(item.end)}</span>` : ""}`);
+    card.querySelector(".sn-title").textContent = item.title;
+    card.addEventListener("click", () => openScheduleSheet(item));
+    if (lanes > 1) {
+      card.style.left = `calc(70px + (100% - 70px) * ${lane} / ${lanes})`;
+      card.style.width = `calc((100% - 70px) / ${lanes} - 4px)`;
+      card.style.right = "auto";
+      return;
+    }
+    const size = { top: `${top}px`, height: `${Math.min(32, height)}px` };
+    const bell = document.createElement("button");
+    bell.type = "button";
+    bell.className = "schedule-bell" + (item.alarm ? " on" : "") + (height < 26 ? " short" : "");
+    bell.setAttribute("aria-pressed", String(!!item.alarm));
+    bell.setAttribute("aria-label", "Alarm");
+    bell.textContent = item.alarm ? "🔔" : "🔕";
+    Object.assign(bell.style, size);
+    bell.addEventListener("click", () => {
+      item.alarm = !item.alarm;
+      if (item.alarm) muteIfAlreadyDue(item);
+      saveState();
+      renderSchedule();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "schedule-remove" + (height < 26 ? " short" : "");
+    remove.setAttribute("aria-label", "Delete");
+    remove.textContent = "✕";
+    Object.assign(remove.style, size);
+    remove.addEventListener("click", () => removeScheduleItem(item.id));
+    day.append(bell, remove);
+  }
+
+  /** 時刻に合わせて予定を置く、1日の一覧 */
   function renderSchedule() {
     const list = byId("schedule-list");
     const items = sortedSchedule();
@@ -2658,46 +2666,75 @@
     byId("schedule-ics-btn").classList.toggle("hidden-field", !items.some(i => i.alarm));
     byId("schedule-clear-btn").classList.toggle("hidden-field", items.length === 0);
     const slots = scheduleSlots(items);
-    const starting = slots.map((from, idx) => {
-      const to = idx + 1 < slots.length ? slots[idx + 1] : 24 * 60;
-      return items.filter(i => toMinutes(i.start) >= from && toMinutes(i.start) < to);
-    });
+    const blocks = scheduleBlocks(items);
     const now = nowMinutes();
-    const isNowSlot = (idx) => now >= slots[idx] && now < (idx + 1 < slots.length ? slots[idx + 1] : 24 * 60);
-    /** idx の次から、新しい予定が始まらず item が続いている枠を集める */
-    const following = (item, idx) => {
-      const result = [];
-      for (let k = idx + 1; k < slots.length && !starting[k].length && spansSlot(item, slots[k]); k++) result.push(slots[k]);
-      return result;
-    };
+    const day = document.createElement("li");
+    day.className = "schedule-day";
+    day.style.height = `${slots.length * HOUR_PX + DOT_Y}px`;
+    list.appendChild(day);
+    addToDay(day, "day-rail", {});
 
-    let idx = 0;
-    while (idx < slots.length) {
-      if (starting[idx].length) {
-        const here = starting[idx];
-        const isCurrent = (item) => { const next = items[items.indexOf(item) + 1]; return isCurrentBlock(item, next && next.start); };
-        if (here.length > 1) {
-          list.appendChild(scheduleMultiRow(here, here.some(isCurrent), slots[idx]));
-          idx += 1;
-          continue;
+    // 左の時刻と点。30分の位置は、文字なしの小さな点だけ
+    const marks = new Map(); // 予定が始まる30分単位の位置 → 今の予定かどうか
+    blocks.forEach(b => marks.set(b.s, marks.get(b.s) || isCurrentBlock(b.item, b.next && b.next.start)));
+    const dot = (min, kind) => addToDay(day,
+      `day-dot ${kind}${marks.has(min) ? " start" : ""}${marks.get(min) ? " current" : ""}`,
+      { top: `${timeToY(slots, min) + DOT_Y}px` });
+    slots.forEach((from, idx) => {
+      addToDay(day, "day-hour" + (marks.has(from) ? " start" : "") + (marks.get(from) ? " current" : ""),
+        { top: `${idx * HOUR_PX}px` }, toTime(from));
+      dot(from, "hour");
+      const to = idx + 1 < slots.length ? slots[idx + 1] : 24 * 60;
+      if (to - from === 60) dot(from + 30, "half");
+    });
+
+    // 前の日からまたいでいる予定(例: 23:00〜7:00)の朝の部分
+    const tails = blocks.filter(b => b.overnight && ceilStep(b.rawEnd) > slots[0]);
+    tails.forEach(b => {
+      const el = addToDay(day, "day-free covered",
+        { top: `${DOT_Y}px`, height: `${timeToY(slots, ceilStep(b.rawEnd)) - 3}px` });
+      el.textContent = `${b.item.title}  – ${b.item.end}`;
+      el.addEventListener("click", () => openScheduleSheet(b.item));
+    });
+
+    // 空いている時間の「＋」。1時間まるごと空きなら1つ、半分だけ空きならその半分
+    const busy = (from, to) => blocks.some(b => b.s < to && b.e > from) || tails.some(b => ceilStep(b.rawEnd) > from);
+    slots.forEach((from, idx) => {
+      const to = idx + 1 < slots.length ? slots[idx + 1] : 24 * 60;
+      let free = null;
+      for (let t = from; t <= to; t += 30) {
+        const open = t < to && !busy(t, t + 30);
+        if (open && free === null) free = t;
+        if (!open && free !== null) {
+          const start = free, end = t;
+          const height = timeToY(slots, end) - timeToY(slots, start) - 3;
+          const el = addToDay(day, "day-free" + (height < 26 ? " short" : "") + (now >= start && now < end ? " current" : ""),
+            { top: `${timeToY(slots, start) + DOT_Y}px`, height: `${height}px` }, "＋");
+          el.addEventListener("click", () => openScheduleSheet(null, start));
+          free = null;
         }
-        const extra = following(here[0], idx);
-        list.appendChild(scheduleItemRow(here[0], isCurrent(here[0]), slots[idx], extra));
-        idx += 1 + extra.length;
-        continue;
       }
-      const covering = items.find(i => spansSlot(i, slots[idx]));
-      const group = [slots[idx]];
-      let isNow = isNowSlot(idx);
-      if (covering) {
-        while (idx + group.length < slots.length && !starting[idx + group.length].length && spansSlot(covering, slots[idx + group.length])) {
-          isNow = isNow || isNowSlot(idx + group.length);
-          group.push(slots[idx + group.length]);
-        }
-      }
-      list.appendChild(scheduleSlotRow(group, covering, isNow));
-      idx += group.length;
-    }
+    });
+
+    // 時間が重なる予定は、まとまりごとに横に並べる
+    let cluster = [], clusterEnd = -1;
+    const flush = () => {
+      const laneEnds = [];
+      const placed = cluster.map(b => {
+        let lane = laneEnds.findIndex(end => end <= b.s);
+        if (lane < 0) lane = laneEnds.length;
+        laneEnds[lane] = b.e;
+        return [b, lane];
+      });
+      placed.forEach(([b, lane]) => addScheduleCard(day, slots, b, lane, laneEnds.length));
+      cluster = [];
+    };
+    blocks.forEach(b => {
+      if (cluster.length && b.s >= clusterEnd) flush();
+      clusterEnd = cluster.length ? Math.max(clusterEnd, b.e) : b.e;
+      cluster.push(b);
+    });
+    if (cluster.length) flush();
   }
 
   function removeScheduleItem(id) {

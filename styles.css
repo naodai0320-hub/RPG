@@ -784,56 +784,39 @@ textarea { resize: vertical; }
 .schedule-heading::before, .schedule-heading::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 80%, transparent)); }
 .schedule-heading::after { transform: scaleX(-1); }
 .schedule-list { list-style: none; margin: 0 0 14px; padding: 0; }
-.schedule-row { display: grid; grid-template-columns: 46px 12px 1fr 32px 30px; align-items: stretch; column-gap: 6px; min-height: 40px; cursor: pointer; }
-.schedule-row.slot { min-height: 31px; }
-.schedule-row.slot .schedule-name { grid-column: 3 / -1; }
-.schedule-when { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.schedule-start-time { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
-.schedule-end-time { font-size: 9.5px; color: var(--text-secondary); white-space: nowrap; }
-.schedule-row.slot .schedule-start-time { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-/* 時刻の列: 予定の開始行(40px)と、続きの枠・空き枠(31px) */
-.sw-main { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; min-height: 40px; }
-.sw-extra { display: flex; align-items: center; justify-content: flex-end; min-height: 31px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-.schedule-row.span .schedule-when { justify-content: flex-start; }
-.schedule-row.span .schedule-rail span { top: 20px; }
-.schedule-row.slot.span .schedule-rail span { top: 16px; }
-.schedule-row.span:not(.slot) .schedule-name { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
-.schedule-rail { position: relative; }
-.schedule-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: var(--border); }
-.schedule-rail span { position: absolute; top: 50%; left: 1px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
-.schedule-row.slot .schedule-rail span { left: 3px; width: 6px; height: 6px; margin-top: -3px; border-color: var(--border); }
-.schedule-name { display: flex; align-items: center; margin: 2px 0; padding: 4px 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 9px; font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-.schedule-row.slot .schedule-name { justify-content: center; background: transparent; border: 1px dashed var(--border); color: var(--text-secondary); font-size: 12px; font-weight: 500; padding: 0 10px; }
-.schedule-row.slot.covered .schedule-name { justify-content: flex-start; border-style: solid; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); font-size: 11.5px; }
-.schedule-row.current .schedule-name { border-color: color-mix(in srgb, var(--accent) 80%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
-.schedule-row:not(.slot).current .schedule-name { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.schedule-row.current .schedule-rail span { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.schedule-row.current .schedule-start-time { color: var(--accent); }
-.schedule-bell, .schedule-remove { align-self: center; height: 32px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-secondary); font-size: 13px; padding: 0; }
+.schedule-day { position: relative; }
+/* どの時刻も同じ間隔(高さは app.js の HOUR_PX)。30分は時刻の間の小さな点 */
+.day-hour { position: absolute; left: 0; width: 46px; line-height: 16px; text-align: right; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.day-hour.start { font-size: 14px; font-weight: 800; color: var(--text); }
+.day-hour.current { color: var(--accent); }
+.day-rail { position: absolute; top: 8px; bottom: 0; left: 57px; width: 2px; background: var(--border); }
+.day-dot { position: absolute; left: 58px; transform: translate(-50%, -50%); border-radius: 50%; box-sizing: border-box; }
+.day-dot.hour { width: 6px; height: 6px; background: var(--bg); border: 2px solid var(--border); }
+.day-dot.half { width: 4px; height: 4px; background: color-mix(in srgb, var(--text-secondary) 55%, var(--bg)); }
+.day-dot.hour.start { width: 10px; height: 10px; border-color: var(--accent); }
+.day-dot.half.start { width: 7px; height: 7px; background: var(--accent); }
+.day-dot.current { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.day-card, .day-free { position: absolute; box-sizing: border-box; display: flex; align-items: center; overflow: hidden; border-radius: 9px; cursor: pointer; }
+.day-card { left: 70px; right: 74px; justify-content: space-between; gap: 6px; padding: 0 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); font-size: 14px; font-weight: 700; line-height: 16px; }
+.day-card.current { border-color: color-mix(in srgb, var(--accent) 80%, transparent); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.day-card.short { border-radius: 6px; font-size: 11.5px; line-height: 14px; }
+.day-free { left: 70px; right: 0; justify-content: center; border: 1px dashed var(--border); color: var(--text-secondary); font-size: 12px; font-weight: 500; }
+.day-free.short { border-radius: 6px; font-size: 11px; }
+.day-free.current { border-color: color-mix(in srgb, var(--accent) 80%, transparent); }
+.day-free.covered { justify-content: flex-start; padding: 0 10px; border-style: solid; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); font-size: 11.5px; }
+.schedule-bell, .schedule-remove { position: absolute; box-sizing: border-box; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-secondary); font-size: 13px; line-height: 1; padding: 0; }
+.schedule-bell { right: 36px; width: 32px; }
+.schedule-remove { right: 0; width: 30px; }
+.schedule-bell.short, .schedule-remove.short { border-radius: 6px; font-size: 10px; }
 .schedule-bell.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-/* どの時刻も同じ間隔(高さは app.js の HOUR_PX)。時刻と点は枠の上端にそろえる */
-.schedule-row, .schedule-row.slot { min-height: 0; align-items: start; }
-.schedule-rail { align-self: stretch; }
-.schedule-when { justify-content: flex-start; }
-.sw-hour { display: block; height: 42px; flex: 0 0 42px; line-height: 16px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-.sw-hour.start { font-size: 14px; font-weight: 800; color: var(--text); }
-.schedule-row.current .sw-hour.start { color: var(--accent); }
-.schedule-name, .schedule-row.slot .schedule-name { margin: 8px 0 0; height: 34px; padding-top: 0; padding-bottom: 0; }
-.schedule-row.span.slot .schedule-name { height: calc(100% - 8px); }
-.schedule-row .schedule-name { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
-.schedule-bell, .schedule-remove { align-self: start; margin-top: 9px; }
-.schedule-rail span, .schedule-row.span .schedule-rail span { top: 3px; margin-top: 0; }
-.schedule-row.slot .schedule-rail span, .schedule-row.slot.span .schedule-rail span { top: 5px; margin-top: 0; }
-.sn-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-end { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-.schedule-group { grid-column: 3 / -1; display: flex; gap: 6px; min-width: 0; }
-.schedule-group .schedule-name { flex: 1; min-width: 0; display: block; line-height: 32px; text-align: left; color: var(--text); font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 長い予定: 開始から終了までの細い線と、終了位置の点・時刻 */
-.schedule-row.span:not(.slot) .schedule-name { position: relative; display: block; line-height: 16px; padding: 8px 10px 0 30px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--surface); }
-.schedule-row.span:not(.slot) .sn-title { display: block; }
-.schedule-row.span:not(.slot) .schedule-name::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 2px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 55%, transparent)); }
-.schedule-row.span:not(.slot) .schedule-name::after { content: ""; position: absolute; left: 10px; bottom: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 9px var(--accent); }
-.schedule-row.span:not(.slot) .sn-end { position: absolute; left: 24px; bottom: 6px; line-height: 14px; }
+/* 1時間より長い予定: 開始から終了までの細い線と、下の点・終了時刻 */
+.day-card.long { align-items: flex-start; justify-content: flex-start; padding: 8px 10px 0 30px; }
+.day-card.long::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 10px; width: 2px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 55%, transparent)); }
+.day-card.long::after { content: ""; position: absolute; left: 10px; bottom: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 9px var(--accent); }
+.day-card.long .sn-title { white-space: normal; overflow-wrap: anywhere; max-height: calc(100% - 18px); }
+.day-card.long .sn-end { position: absolute; left: 24px; bottom: 2px; line-height: 14px; }
 .schedule-undo { position: fixed; left: 16px; right: 16px; bottom: calc(92px + var(--safe-bottom)); z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 18%, var(--bg)); font-size: 13px; }
 .schedule-undo button { border: none; background: none; color: var(--accent-2); font-weight: 800; font-size: 14px; }
 .alarm-overlay {
