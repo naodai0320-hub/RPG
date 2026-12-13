@@ -71,38 +71,36 @@
 
     <!-- Schedule: daily timeline + alarms -->
     <section id="view-schedule" class="view">
-      <div class="quick-add-card">
-        <div class="quick-add-row">
-          <input type="time" id="schedule-start" class="schedule-time" aria-label="Start time">
-          <span class="schedule-sep">–</span>
-          <input type="time" id="schedule-end" class="schedule-time" aria-label="End time (optional)">
+      <div class="planner-head">
+        <div class="planner-date">
+          <span id="planner-day" class="planner-day"></span>
+          <span class="planner-sub"><span id="planner-weekday"></span><span id="planner-month"></span></span>
         </div>
-        <div class="quick-add-row">
-          <input type="text" id="schedule-title" class="quick-source" placeholder="Label (e.g. Wake up)">
-          <button id="schedule-add-btn" class="quick-add-btn">Add</button>
-        </div>
+        <p id="alarm-status" class="alarm-status">No alarms set</p>
+        <button id="schedule-new-btn" type="button" class="planner-add" aria-label="Add">＋</button>
       </div>
 
-      <p id="alarm-status" class="alarm-status">No alarms set</p>
+      <div id="planner" class="planner">
+        <div id="planner-axis" class="planner-axis"></div>
+        <div id="planner-track" class="planner-track"></div>
+      </div>
+
       <div class="alarm-tools">
         <button id="alarm-test-btn" type="button" class="alarm-tool">🔔 Test sound</button>
         <button id="wake-toggle-btn" type="button" class="alarm-tool">Keep screen on: Off</button>
       </div>
+      <button id="schedule-ics-btn" class="save-btn-block hidden-field" type="button">Add alarms to iPhone Calendar</button>
+      <p class="hint-box">
+        Tap a time on the planner to add, tap a block to edit or delete.
+        Alarms ring only while this app is open on screen. To be notified while it is closed or the phone is locked,
+        add them to the iPhone Calendar (or use the Clock app). If you change times later, delete the old calendar events first.
+      </p>
+      <button id="schedule-clear-btn" class="danger-btn hidden-field" type="button">Clear all</button>
 
       <div id="schedule-undo" class="schedule-undo hidden-field">
         <span id="schedule-undo-text"></span>
         <button id="schedule-undo-btn" type="button">Undo</button>
       </div>
-
-      <ul id="schedule-list" class="schedule-list"></ul>
-      <p id="schedule-empty" class="empty-note">No schedule yet. Set a time and a label above.</p>
-
-      <button id="schedule-ics-btn" class="save-btn-block hidden-field" type="button">Add alarms to iPhone Calendar</button>
-      <p class="hint-box">
-        Alarms ring only while this app is open on screen. To be notified while it is closed or the phone is locked,
-        add them to the iPhone Calendar (or use the Clock app). If you change times later, delete the old calendar events first.
-      </p>
-      <button id="schedule-clear-btn" class="danger-btn hidden-field" type="button">Clear all</button>
     </section>
 
     <!-- Habits -->
@@ -312,7 +310,7 @@
   <div class="sheet">
     <div class="sheet-header">
       <button class="sheet-cancel" data-close-sheet="sheet-schedule">Cancel</button>
-      <h3>Edit Schedule</h3>
+      <h3 id="schedule-sheet-title">Edit Schedule</h3>
       <button class="sheet-save" id="schedule-save-btn">Save</button>
     </div>
     <div class="sheet-body">
@@ -321,7 +319,7 @@
       <label class="field-label">End (optional)</label>
       <input type="time" id="schedule-edit-end">
       <label class="field-label">Label</label>
-      <input type="text" id="schedule-edit-title">
+      <input type="text" id="schedule-edit-title" placeholder="e.g. Wake up">
       <label class="field-label"><input type="checkbox" id="schedule-edit-alarm"> Alarm at start time</label>
       <button id="schedule-delete-btn" class="danger-btn">Delete</button>
     </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "growthquest-v45";
+const CACHE_NAME = "growthquest-v46";
 const ASSETS = [
   "./",
   "./index.html",

@@ -2549,34 +2549,97 @@
     if (diff >= 0 && diff <= 2) markFired(item);
   }
 
+  const toTime = (min) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
+
+  /** 予定を時間軸上の区間に変換する(日をまたぐ予定は夜と朝の2つに分ける) */
+  function scheduleSegments(items, rangeStart) {
+    const segs = [];
+    items.forEach((item, idx) => {
+      const nextStart = items[idx + 1] && items[idx + 1].start;
+      const current = isCurrentBlock(item, nextStart);
+      const start = toMinutes(item.start);
+      const end = item.end ? toMinutes(item.end) : start + 30;
+      if (end > start) segs.push({ item, current, from: start, to: end });
+      else {
+        segs.push({ item, current, from: start, to: 24 * 60 });
+        if (end > rangeStart) segs.push({ item, current, from: rangeStart, to: end });
+      }
+    });
+    return segs.sort((x, y) => x.from - y.from || x.to - y.to);
+  }
+
+  /** 重なる予定は横に並べる。minSpan は最低の高さ(分)で、短い予定同士が文字で重ならないようにする */
+  function assignLanes(segs, minSpan) {
+    let cluster = [], clusterEnd = -1;
+    const close = () => { const lanes = Math.max(0, ...cluster.map(c => c.lane + 1)); cluster.forEach(c => { c.lanes = lanes; }); cluster = []; };
+    let laneEnds = [];
+    segs.forEach(seg => {
+      if (seg.from >= clusterEnd) { close(); laneEnds = []; }
+      const visualEnd = Math.max(seg.to, seg.from + minSpan);
+      let lane = laneEnds.findIndex(e => e <= seg.from);
+      if (lane < 0) lane = laneEnds.length;
+      laneEnds[lane] = visualEnd;
+      seg.lane = lane;
+      cluster.push(seg);
+      clusterEnd = Math.max(clusterEnd, visualEnd);
+    });
+    close();
+  }
+
+  /** 手帳のような縦の時間軸を描く。1日が1画面に収まる高さに自動で調整する */
   function renderSchedule() {
-    const list = byId("schedule-list");
     const items = sortedSchedule();
-    list.innerHTML = "";
-    byId("schedule-empty").classList.toggle("show", items.length === 0);
+    const now = new Date();
+    byId("planner-day").textContent = now.getDate();
+    byId("planner-weekday").textContent = WEEKDAY_LABELS[now.getDay()];
+    byId("planner-month").textContent = `${MONTH_NAMES[now.getMonth()].slice(0, 3)} ${now.getFullYear()}`;
     byId("schedule-ics-btn").classList.toggle("hidden-field", !items.some(i => i.alarm));
     byId("schedule-clear-btn").classList.toggle("hidden-field", items.length === 0);
-    items.forEach((item, idx) => {
-      const li = document.createElement("li");
-      li.className = "schedule-row" + (isCurrentBlock(item, items[idx + 1] && items[idx + 1].start) ? " current" : "");
-      li.innerHTML = `
-        <div class="schedule-when"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${item.end ? "– " + escapeHtml(item.end) : ""}</span></div>
-        <div class="schedule-rail"><span></span></div>
-        <div class="schedule-name"></div>
-        <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
-        <button type="button" class="schedule-remove" aria-label="Delete">✕</button>`;
-      li.querySelector(".schedule-name").textContent = item.title;
-      li.querySelector(".schedule-bell").addEventListener("click", (e) => {
-        e.stopPropagation();
-        item.alarm = !item.alarm;
-        if (item.alarm) muteIfAlreadyDue(item);
-        saveState();
-        renderSchedule();
-      });
-      li.querySelector(".schedule-remove").addEventListener("click", (e) => { e.stopPropagation(); removeScheduleItem(item.id); });
-      li.addEventListener("click", () => openScheduleSheet(item));
-      list.appendChild(li);
+
+    // 基本は4時〜24時。それより早い予定があればその時刻まで広げる
+    const startHour = Math.min(4, ...items.map(i => Math.floor(toMinutes(i.start) / 60)));
+    const hours = 24 - startHour;
+    const planner = byId("planner");
+    const views = byId("views");
+    const top = planner.getBoundingClientRect().top - views.getBoundingClientRect().top + views.scrollTop;
+    const hourPx = Math.min(44, Math.max(24, (views.clientHeight - top - 22) / hours));
+    const y = (min) => ((min - startHour * 60) / 60) * hourPx;
+    planner.style.height = `${hours * hourPx}px`;
+    planner.dataset.startHour = String(startHour);
+    planner.dataset.hourPx = String(hourPx);
+
+    const axis = byId("planner-axis"), track = byId("planner-track");
+    axis.innerHTML = "";
+    track.innerHTML = "";
+    for (let h = startHour; h <= 24; h++) {
+      axis.insertAdjacentHTML("beforeend", `<span class="planner-hour" style="top:${y(h * 60)}px">${h}</span>`);
+      track.insertAdjacentHTML("beforeend", `<i class="planner-line" style="top:${y(h * 60)}px"></i>`);
+      if (h < 24) {
+        axis.insertAdjacentHTML("beforeend", `<span class="planner-dot" style="top:${y(h * 60 + 30)}px"></span>`);
+        track.insertAdjacentHTML("beforeend", `<i class="planner-line half" style="top:${y(h * 60 + 30)}px"></i>`);
+      }
+    }
+
+    const minPx = Math.min(19, hourPx / 2); // 30分の予定が続いても縦に積めるように
+    const segs = scheduleSegments(items, startHour * 60);
+    assignLanes(segs, (minPx / hourPx) * 60);
+    segs.forEach(({ item, current, from, to, lane, lanes }) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      const height = Math.max(minPx, y(to) - y(from)) - 1;
+      el.className = "planner-block" + (current ? " current" : "") + (height >= 36 ? " tall" : "") + (height < 17 ? " tiny" : "");
+      el.style.top = `${y(from)}px`;
+      el.style.height = `${height}px`;
+      el.style.left = `calc(${(lane / lanes) * 100}% + 2px)`;
+      el.style.width = `calc(${100 / lanes}% - 4px)`;
+      el.innerHTML = `<span class="pb-time">${escapeHtml(item.start)}${item.end ? "–" + escapeHtml(item.end) : ""}</span><span class="pb-title"></span>${item.alarm ? '<span class="pb-bell">🔔</span>' : ""}`;
+      el.querySelector(".pb-title").textContent = item.title;
+      el.addEventListener("click", (e) => { e.stopPropagation(); openScheduleSheet(item); });
+      track.appendChild(el);
     });
+
+    const nm = nowMinutes();
+    if (nm >= startHour * 60) track.insertAdjacentHTML("beforeend", `<i class="planner-now" style="top:${y(nm)}px"></i>`);
     updateAlarmStatus();
   }
 
@@ -2597,28 +2660,17 @@
     undoTimer = setTimeout(() => byId("schedule-undo").classList.add("hidden-field"), 7000);
   }
 
-  function addScheduleFromInput() {
-    const startEl = byId("schedule-start"), endEl = byId("schedule-end"), titleEl = byId("schedule-title");
-    const title = titleEl.value.trim();
-    if (!startEl.value) { startEl.focus(); return; }
-    if (!title) { titleEl.focus(); return; }
-    const item = { id: uid(), start: startEl.value, end: endEl.value || "", title, alarm: true };
-    state.schedule.push(item);
-    muteIfAlreadyDue(item);
-    saveState();
-    // 次の予定は前の終了時刻から始まることが多いので、開始時刻に入れておく
-    startEl.value = endEl.value || "";
-    endEl.value = "";
-    titleEl.value = "";
-    renderSchedule();
-  }
-
-  function openScheduleSheet(item) {
-    editingScheduleId = item.id;
-    byId("schedule-edit-start").value = item.start;
-    byId("schedule-edit-end").value = item.end || "";
-    byId("schedule-edit-title").value = item.title;
-    byId("schedule-edit-alarm").checked = !!item.alarm;
+  /** item があれば編集、なければ新規追加(startMin は時間軸でタップした時刻) */
+  function openScheduleSheet(item, startMin) {
+    editingScheduleId = item ? item.id : null;
+    const start = item ? item.start : toTime(startMin);
+    const end = item ? (item.end || "") : toTime(Math.min(startMin + 60, 24 * 60 - 1));
+    byId("schedule-sheet-title").textContent = item ? "Edit Schedule" : "Add Schedule";
+    byId("schedule-edit-start").value = start;
+    byId("schedule-edit-end").value = end;
+    byId("schedule-edit-title").value = item ? item.title : "";
+    byId("schedule-edit-alarm").checked = item ? !!item.alarm : true;
+    byId("schedule-delete-btn").classList.toggle("hidden-field", !item);
     openSheet("sheet-schedule");
   }
 
@@ -2734,8 +2786,14 @@
     return lines.join("\r\n") + "\r\n";
   }
 
-  byId("schedule-add-btn").addEventListener("click", addScheduleFromInput);
-  byId("schedule-title").addEventListener("keydown", (e) => { if (e.key === "Enter") addScheduleFromInput(); });
+  byId("planner-track").addEventListener("click", (e) => {
+    const planner = byId("planner");
+    const offset = e.clientY - byId("planner-track").getBoundingClientRect().top;
+    const min = Number(planner.dataset.startHour) * 60 + (offset / Number(planner.dataset.hourPx)) * 60;
+    openScheduleSheet(null, Math.max(0, Math.min(23 * 60 + 30, Math.floor(min / 30) * 30)));
+  });
+  byId("schedule-new-btn").addEventListener("click", () => openScheduleSheet(null, Math.min(23 * 60, Math.ceil(nowMinutes() / 30) * 30)));
+  window.addEventListener("resize", () => { if (activeViewName() === "schedule") renderSchedule(); });
   byId("schedule-undo-btn").addEventListener("click", () => {
     if (!removedSchedule) return;
     state.schedule.push(...removedSchedule);
@@ -2754,10 +2812,12 @@
     renderSchedule();
   });
   byId("schedule-save-btn").addEventListener("click", () => {
-    const item = state.schedule.find(i => i.id === editingScheduleId);
     const start = byId("schedule-edit-start").value;
     const title = byId("schedule-edit-title").value.trim();
-    if (!item || !start || !title) return;
+    if (!start) return;
+    if (!title) { byId("schedule-edit-title").focus(); return; }
+    let item = state.schedule.find(i => i.id === editingScheduleId);
+    if (!item) { item = { id: uid() }; state.schedule.push(item); }
     item.start = start;
     item.end = byId("schedule-edit-end").value || "";
     item.title = title;
