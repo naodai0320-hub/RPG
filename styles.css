@@ -797,7 +797,14 @@ textarea { resize: vertical; }
 .schedule-row.span .schedule-when { justify-content: flex-start; }
 .schedule-row.span .schedule-rail span { top: 20px; }
 .schedule-row.slot.span .schedule-rail span { top: 16px; }
-.schedule-row.span:not(.slot) .schedule-name { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.schedule-row.span:not(.slot) .schedule-name { border-left: 4px solid var(--accent); border-bottom: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 17%, transparent); }
+/* 何時までの予定かがひと目で分かるように、カード内に終了時刻を大きく出す */
+.schedule-row:not(.slot) .schedule-name { flex-direction: column; align-items: stretch; justify-content: center; line-height: 1.25; }
+.sn-title { min-width: 0; }
+.sn-until { align-self: flex-end; font-size: 12px; font-weight: 800; color: var(--accent-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.schedule-row.span:not(.slot) .schedule-name { flex-direction: column; align-items: flex-start; justify-content: space-between; padding-top: 9px; padding-bottom: 6px; }
+.schedule-row.span:not(.slot) .sn-until { align-self: flex-end; font-size: 17px; }
+.schedule-row.span:not(.slot) .sw-extra.end { font-size: 14px; font-weight: 800; color: var(--accent-2); }
 .schedule-rail { position: relative; }
 .schedule-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: var(--border); }
 .schedule-rail span { position: absolute; top: 50%; left: 1px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
