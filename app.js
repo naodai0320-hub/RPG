@@ -2573,14 +2573,12 @@
     const li = document.createElement("li");
     li.className = "schedule-row" + (current ? " current" : "") + (extraSlots.length ? " span" : "");
     li.innerHTML = `
-      <div class="schedule-when"><div class="sw-main"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${effectiveEnd(item) ? "– " + escapeHtml(item.end) : ""}</span></div>${extraSlots.map((m, n) => `<span class="sw-extra${n === extraSlots.length - 1 ? " end" : ""}">${toTime(m)}</span>`).join("")}</div>
+      <div class="schedule-when"><div class="sw-main"><span class="schedule-start-time">${escapeHtml(item.start)}</span><span class="schedule-end-time">${effectiveEnd(item) ? "– " + escapeHtml(item.end) : ""}</span></div>${extraSlots.map(m => `<span class="sw-extra">${toTime(m)}</span>`).join("")}</div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>
       <button type="button" class="schedule-bell${item.alarm ? " on" : ""}" aria-pressed="${!!item.alarm}" aria-label="Alarm">${item.alarm ? "🔔" : "🔕"}</button>
       <button type="button" class="schedule-remove" aria-label="Delete">✕</button>`;
-    const name = li.querySelector(".schedule-name");
-    name.innerHTML = `<span class="sn-title"></span>${effectiveEnd(item) ? `<span class="sn-until">〜 ${escapeHtml(item.end)} まで</span>` : ""}`;
-    name.querySelector(".sn-title").textContent = item.title;
+    li.querySelector(".schedule-name").textContent = item.title;
     li.querySelector(".schedule-bell").addEventListener("click", (e) => {
       e.stopPropagation();
       item.alarm = !item.alarm;
@@ -2601,7 +2599,7 @@
       <div class="schedule-when">${slotMins.map(m => `<span class="sw-extra">${toTime(m)}</span>`).join("")}</div>
       <div class="schedule-rail"><span></span></div>
       <div class="schedule-name"></div>`;
-    li.querySelector(".schedule-name").textContent = covering ? `${covering.title}  〜 ${covering.end} まで` : "＋";
+    li.querySelector(".schedule-name").textContent = covering ? `${covering.title}(〜${covering.end})` : "＋";
     li.addEventListener("click", () => { if (covering) openScheduleSheet(covering); else openScheduleSheet(null, slotMins[0]); });
     return li;
   }
